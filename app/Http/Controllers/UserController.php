@@ -4,8 +4,13 @@ namespace App\Http\Controllers;
 
 
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+//use Illuminate\Routing\Controller;
+use App\Http\Controllers\Controller;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
@@ -24,32 +29,42 @@ class UserController extends Controller
         ]);
 
         $incomingFields['password'] = bcrypt($incomingFields['password']);
-        $user = User::create($incomingFields);
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+        ]);
 
-        auth()->login($user);
+        Auth::login($user);
 
+        return redirect('/')->with('success', 'Welcome to Chirper!');;
+    }
+
+    public function logout(Request $request): RedirectResponse
+    {
+        Auth::logout();
+    
+        $request->session()->invalidate();
+    
+        $request->session()->regenerateToken();
+    
         return redirect('/');
     }
 
-    public function logout() {
-        auth()->logout();
-        return redirect('/');
+    public function login(Request $request) {
+        $incomingFields = $request->validate([
+            'loginName' => 'required',
+            'loginPassword' => 'required'
+        ]);
+
+        if (auth()->attempt([
+            'name' => $incomingFields['loginName'],
+            'password' => $incomingFields['loginPassword']
+        ])) {
+            $request->session()->regenerate();
+            return redirect('/');
+        }
+
+        return redirect('/')->with('error', 'Invalid login');
     }
-
-    // public function login(Request $request) {
-    //     $incomingFields = $request->validate([
-    //         'loginName' => 'required',
-    //         'loginPassword' => 'required'
-    //     ]);
-
-    //     if (auth()->attempt([
-    //         'name' => $incomingFields['loginName'],
-    //         'password' => $incomingFields['loginPassword']
-    //     ])) {
-    //         $request->session()->regenerate();
-    //         return redirect('/');
-    //     }
-
-    //     return redirect('/')->with('error', 'Invalid login');
-    // }
 }
